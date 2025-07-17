@@ -9,14 +9,16 @@ let tabStates = {};
 let resultsBuffer = {};
 
 let ports = {};
-
+const activeTabs = new Map();
 const MAX_MESSAGES_PER_TAB = 300;
+
+const browser = window.browser || window.chrome;
+const storage = browser.storage.sync || browser.storage.local;
+
 let lastSearchId = null;
 let currentTabId = null;
 let currentWindowId = null;
 let urlRegexp;
-const browser = window.browser || window.chrome;
-const storage = browser.storage.sync || browser.storage.local;
 let enableSearchFilter;
 let enableSponsoredFilter;
 let enableLogger;
@@ -50,10 +52,10 @@ async function initialize() {
   lastSearchId = null;
 
   updateBlacklistPromise();
+
 }
 
 browser.runtime.onStartup.addListener(initialize);
-
 browser.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install' || reason === 'update') {
     initialize();
@@ -103,12 +105,7 @@ browser.storage.onChanged.addListener(async function(changes, areaName) {
     if (changes.blacklistedWebsites) {
       updateBlacklistedWebsites(changes.blacklistedWebsites.newValue);
       updateBlacklistPromise();
-
-      browser.tabs.query({}, function(tabs) {
-        for (let tab of tabs) {
-          sendMessage(tab.id, { command: 'update', blacklistedWebsites: Array.from(blacklistedWebsites) });
-        }
-      });
+      broadcastBlacklist();
     }
     for (let key in changes) {
       if (key === 'enableSearchFilter' || key === 'enableSponsoredFilter' || key === 'enableLogger') {
@@ -224,18 +221,22 @@ browser.windows.onFocusChanged.addListener(function(windowId) {
   }
 });
 
-browser.tabs.onRemoved.addListener(function(tabId, removeInfo) {
-  if (tabId === currentTabId) {
-    currentTabId = null;
-  }
+browser.tabs.onRemoved.addListener(function(tabId) {
+  if (tabId === currentTabId) currentTabId = null;
+  
+  // CLEAR STATE
   delete tabStates[tabId];
+  delete resultsBuffer[tabId];
   saveData();
 
-  browser.storage.local.remove(tabId.toString(), function() {
-    if (!browser.runtime.lastError && ports.logger) {
-      ports.logger.postMessage({command: 'reloadMessages'});
-    }
-  });
+  // DISCONNECT
+  if (activeTabs.has(tabId)) {
+    activeTabs.get(tabId).disconnect();
+    activeTabs.delete(tabId);
+  }
+
+  // SINGLE STORAGE REMOVAL
+  browser.storage.local.remove(tabId.toString());
 });
 
 browser.tabs.onActivated.addListener(function(activeInfo) {
@@ -268,16 +269,56 @@ function updateBadgeText(tabId) {
   browser.browserAction.setBadgeBackgroundColor({color: "rgb(8,38,53)", tabId: tabId});
 }
 
-browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.command === 'getTabId') {
-    return handleGetTabId(sendResponse);
-  } else if (message.filteredCount !== undefined) {
-    if (tabStates[message.tabId]) {
-      tabStates[message.tabId].count = message.filteredCount;
-      updateBadgeText(message.tabId);
-    } else {
-      console.warn(`Received message from untracked tab: ${message.tabId}`);
+function broadcastBlacklist() {
+  const version = 2; // Protocol version
+  
+  activeTabs.forEach((port, tabId) => {
+    try {
+      if (port._connected) {
+        port.postMessage({
+          command: 'updateBlacklist',
+          version: version,
+          blacklistedWebsites: Array.from(blacklistedWebsites)
+        });
+      }
+    } catch (e) {
+      console.debug("Direct blacklist push failed", e);
+      port._connected = false; // Mark as disconnected
     }
+  });
+  
+  browser.tabs.query({}, tabs => {
+    tabs.forEach(tab => {
+      if (!activeTabs.has(tab.id) && 
+          /^https?:\/\/(www\.)?google\./.test(tab.url) && 
+          tab.status === 'complete') {
+        browser.tabs.sendMessage(tab.id, {
+          command: 'updateBlacklist',
+          version: version,
+          blacklistedWebsites: Array.from(blacklistedWebsites)
+        }).catch(e => console.debug("Tab not ready", e));
+      }
+    });
+  });
+}
+
+browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  switch (message.command) {
+    case 'getTabId':
+      sendResponse({ tabId: sender.tab?.id || currentTabId });
+      return true;
+      
+    case 'searchQueryChanged':
+      handleSearchQueryChanged(message, sender.tab?.id);
+      sendResponse({ status: 'updated' });
+      return true;
+    case 'getBlacklist':
+      sendResponse({ blacklistedWebsites: Array.from(blacklistedWebsites) });
+      return true;
+    case 'updateBlacklist':
+      updateBlacklistedWebsites(message.websites);
+      broadcastBlacklist();
+      return true;
   }
 });
 
@@ -337,7 +378,7 @@ browser.tabs.onUpdated.addListener(async function(tabId, changeInfo, tab) {
 });
 
 browser.webNavigation.onCommitted.addListener(async function(details) {
-  if (details.transitionType === "reload"|| details.transitionType === "link" || details.transitionType === "typed") {
+  if (["reload", "link", "typed"].includes(details.transitionType)) {
 
     await blacklistLoadedPromise;
 
@@ -362,91 +403,159 @@ browser.webNavigation.onCommitted.addListener(async function(details) {
         }
       }
     }
-  }
-});
-
-browser.runtime.onConnect.addListener(function(port) {
-  if (port.name === 'logger' || port.name === 'searchQuery') {
-    ports[port.name] = port;
-    port.onMessage.addListener(function(message) {
-      let tabId = message.tabId;
-      if (message.command === 'getMessages') {
-        let key = `${tabId}`;
-        new Promise((resolve, reject) => {
-          browser.storage.local.get(key, function(data) {
-            let messages = data[key] || [];
-            resolve({messages});
-          });
-        }).then((result) => {
-          if (port) {
-            port.postMessage(result);
-          }
-        });
-        return true; 
-      } else if (message.command === 'searchQueryChanged') {
-          return handleSearchQueryChanged(message, tabId);
-      }
-      if (message && message.messages) {
-        let messages = message.messages.filter(msg => msg.type === 'stats' || msg.type === 'filtered' || msg.type === 'adStats');
-        let key = `${tabId}`;
-        new Promise((resolve, reject) => {
-          browser.storage.local.get(key, function(data) {
-            let existingMessages = data[key] || [];
-    
-            let updatedMessages = existingMessages.concat(messages.filter((msg) =>
-              !existingMessages.some((exMsg) => exMsg.content === msg.content && exMsg.searchQuery === msg.searchQuery)
-            ));
-    
-            if (updatedMessages.length > MAX_MESSAGES_PER_TAB) {
-              updatedMessages = updatedMessages.slice(updatedMessages.length - MAX_MESSAGES_PER_TAB);
-            }
-    
-            browser.storage.local.set({[key]: updatedMessages}, function() {
-              if (browser.runtime.lastError) {
-                console.error(`Error saving messages for tab ${tabId}: ${browser.runtime.lastError.message}`);
-                reject(browser.runtime.lastError);
-              } else {
-                resolve(updatedMessages);
-              }
-            });
-          });
-        }).then((updatedMessages) => {
-
-            if (ports.logger) {
-              ports.logger.postMessage({tabId: tabId, messages: updatedMessages});
-            }
-          
-        });
-        return true;
-      }
-  });
-  port.onDisconnect.addListener(function() {
-    delete ports[port.name];
-  });
-}
-});
-
-browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.command === 'getTabId') {
-    return handleGetTabId(sendResponse);
-  }
-});
-
-function handleGetTabId(sendResponse) {
-  browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
-    if (!browser.runtime.lastError && tabs.length > 0) {
-      sendResponse({tabId: tabs[0].id});
+    await browser.storage.local.remove(`${details.tabId}`);
+    if (ports.popup) {
+      ports.popup.postMessage({ 
+        command: 'clearMessages', 
+        tabId: details.tabId 
+      });
     }
-  });
-  return true;
+  }
+});
+
+browser.runtime.onConnect.addListener(port => {
+  if (port.name === 'content-logger') {
+    const tabId = port.sender.tab.id;
+    port._connected = true; // Mark as connected
+    
+    port.onDisconnect.addListener(() => {
+      activeTabs.delete(tabId);
+    });
+    
+    port.onMessage.addListener(msg => {
+    if (msg.command === 'logMessages' && msg.messages) {
+    handleContentMessages(tabId, msg.messages);
+    }
+    });
+  } 
+  else if (port.name === 'popup-logger') {
+    ports.popup = port;
+    port.onMessage.addListener(handlePopupRequest);
+    port.onDisconnect.addListener(() => delete ports.popup);
+  }
+  else if (port.name === 'searchQuery') {
+    ports.searchQuery = port;
+    port.onMessage.addListener(msg => {
+      if (msg.command === 'searchQueryChanged') {
+        handleSearchQueryChanged(msg, msg.tabId);
+      }
+      else if (msg.command === 'getMessages') {
+        handleSearchQueryRequest(msg.tabId, port);
+      }
+    });
+    port.onDisconnect.addListener(() => delete ports.searchQuery);
+  }
+});
+
+async function handleContentMessages(tabId, messages) {
+  const key = `${tabId}`;
+  const data = await browser.storage.local.get(key);
+  const existingMessages = data[key] || [];
+
+if (!Array.isArray(messages)) {
+  console.error("Invalid messages format", messages);
+  return;
+}
+  const newMessages = messages.filter(msg => 
+    !existingMessages.some(em => 
+      em.content === msg.content && 
+      em.searchQuery === msg.searchQuery
+    )
+  );
+  
+  if (!newMessages.length) return;
+  
+  // PRESERVE TIMESTAMPS
+  const updatedMessages = [
+    ...existingMessages,
+    ...newMessages.map(m => ({
+      ...m,
+      timestamp: m.timestamp || Date.now()
+    }))
+  ].slice(-MAX_MESSAGES_PER_TAB);
+  
+  await browser.storage.local.set({ [key]: updatedMessages });
+  
+  if (ports.popup) {
+    deliverMessages(tabId, newMessages);
+  }
+}
+
+function deliverMessages(tabId, messages) {
+  const CHUNK_SIZE = 25;
+  const totalChunks = Math.ceil(messages.length / CHUNK_SIZE);
+  
+  for (let i = 0; i < messages.length; i += CHUNK_SIZE) {
+    const chunk = messages.slice(i, i + CHUNK_SIZE);
+    
+    try {
+      ports.popup.postMessage({
+        type: 'messageChunk',
+        tabId: tabId,
+        chunk: chunk,
+        index: Math.floor(i/CHUNK_SIZE) + 1,
+        total: totalChunks
+      });
+    } catch (e) {
+      console.error("Pneumatic delivery failed", e);
+    }
+  }
+}
+
+async function handlePopupRequest(msg) {
+  if (msg.command === 'getMessages') {
+    const tabId = msg.tabId;
+    const key = `${tabId}`;
+    const data = await browser.storage.local.get(key);
+    
+    if (ports.popup) {
+      // CHUNKED DELIVERY FOR LARGE DATASETS
+      const messages = data[key] || [];
+      const CHUNK_SIZE = 50;
+      
+      for (let i = 0; i < messages.length; i += CHUNK_SIZE) {
+        const chunk = messages.slice(i, i + CHUNK_SIZE);
+        ports.popup.postMessage({
+          type: 'messageChunk',
+          tabId,
+          chunk,
+          index: Math.floor(i/CHUNK_SIZE) + 1,
+          total: Math.ceil(messages.length / CHUNK_SIZE)
+        });
+      }
+    }
+  }
+  else if (msg.command === 'reloadMessages') {
+    const tabId = msg.tabId;
+    await browser.storage.local.remove(`${tabId}`);
+    
+    if (ports.popup) {
+      ports.popup.postMessage({
+        type: 'messagesReloaded',
+        tabId
+      });
+    }
+  }
 }
 
 function handleSearchQueryChanged(message, tabId) {
-  if (tabId !== null) {
-    tabStates[tabId] = { lastSearchQuery: message.newSearchQuery, lastSearchId: message.searchId };
-    saveData(); 
-    if (ports['searchQuery']) {
-      ports['searchQuery'].postMessage({result: 'Search query updated'});
-    }
+  if (!tabId) return;
+  
+  // MAINTAIN COMPATIBLE STATE STRUCTURE
+  tabStates[tabId] = tabStates[tabId] || {};
+  tabStates[tabId].lastSearchQuery = message.newSearchQuery;
+  tabStates[tabId].lastSearchId = message.searchId;
+  
+  saveData();
+  
+  // PROPAGATE TO POPUP
+  if (ports.popup) {
+    ports.popup.postMessage({
+      type: 'searchContextUpdate',
+      tabId,
+      searchQuery: message.newSearchQuery,
+      searchId: message.searchId
+    });
   }
 }
+

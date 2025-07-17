@@ -1,26 +1,32 @@
 let logger;
-let port = browser.runtime.connect({name: "logger"});
-
+let port = browser.runtime.connect({name: "popup-logger"});
 const popup = document.getElementById('popup');
 const toggleLoggerBtn = document.getElementById('toggle-logger');
 const urlRegexp = /^[a-zA-Z0-9.-]+\.(com|org|net|edu|gov|mil|aero|asia|biz|cat|coop|info|int|jobs|mobi|museum|name|post|pro|tel|travel|xxx|ac|ad|ae|af|ag|ai|al|am|an|ao|aq|ar|as|at|au|aw|ax|az|ba|bb|bd|be|bf|bg|bh|bi|bj|bm|bn|bo|br|bs|bt|bv|bw|by|bz|ca|cc|cd|cf|cg|ch|ci|ck|cl|cm|cn|co|cr|cu|cv|cx|cy|cz|de|dj|dk|dm|do|dz|ec|ee|eg|er|es|et|eu|fi|fj|fk|fm|fo|fr|ga|gb|gd|ge|gf|gg|gh|gi|gl|gm|gn|gp|gq|gr|gs|gt|gu|gw|gy|hk|hm|hn|hr|ht|hu|id|ie|il|im|in|io|iq|ir|is|it|je|jm|jo|jp|ke|kg|kh|ki|km|kn|kp|kr|kw|ky|kz|la|lb|lc|li|lk|lr|ls|lt|lu|lv|ly|ma|mc|md|me|mg|mh|mk|ml|mm|mn|mo|mp|mq|mr|ms|mt|mu|mv|mw|mx|my|mz|na|nc|ne|nf|ng|ni|nl|no|np|nr|nu|nz|om|pa|pe|pf|pg|ph|pk|pl|pm|pn|pr|ps|pt|pw|py|qa|re|ro|rs|ru|rw|sa|sb|sc|sd|se|sg|sh|si|sj|Ja|sk|sl|sm|sn|so|sr|ss|st|su|sv|sx|sy|sz|tc|td|tf|tg|th|tj|tk|tl|tm|tn|to|tp|tr|tt|tv|tw|tz|ua|ug|uk|us|uy|uz|va|vc|ve|vg|vi|vn|vu|wf|ws|ye|yt|yu|za|zm|zw)$/;
 
 port.onMessage.addListener(function (message) {
-  if (message && message.messages) {
-    const existingMessages = document.querySelectorAll('.message, div[data-type="statsUpdated"], div[data-type="adStatsUpdated"]');
-    existingMessages.forEach(message => message.remove());
-
-    message.messages.forEach((message) => {
-      if (message.type === 'stats') {
-        handleStatsUpdated(message.content);
-      } else if (message.type === 'adStats') {
-        handleAdStatsUpdated(message.content);
-      } else {
-        appendMessage(message.content);
-      }
-    });
+  if (!logger) logger = document.getElementById('logger');
+  
+  if (message.type === 'messageChunk' && Array.isArray(message.chunk)) {
+    processMessages(message.chunk);
+  }
+  else if (message && Array.isArray(message.messages)) {
+    processMessages(message.messages);
   }
 });
+
+function processMessages(messages) {
+  browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
+    if (!tabs[0]) return;
+    const currentTabId = tabs[0].id;
+    
+    messages.filter(m => m.tabId === currentTabId).forEach(msg => {
+      if (msg.type === 'stats') handleStatsUpdated(msg.content);
+      else if (msg.type === 'adStats') handleAdStatsUpdated(msg.content);
+      else if (msg.type === 'filtered' || msg.type === 'unfiltered') appendMessage(msg.content);
+    });
+  });
+}
 
 function isValidUrl(input) {
     try {
@@ -170,41 +176,29 @@ function updateSummaryMessage(stats, type) {
   }
 }
 
-function appendMessage(message, type) {
-  let content = typeof message === 'object' ? JSON.stringify(message) : message;
+
+
+function appendMessage(message) {
+  if (!logger) logger = document.getElementById('logger');
+  if (!logger) return;
+
+  let content;
+  if (typeof message === 'object' && message !== null) {
+    if ('content' in message) {
+      content = typeof message.content === 'object' ? JSON.stringify(message.content) : message.content;
+    } else {
+      content = JSON.stringify(message);
+    }
+  } else {
+    content = message;
+  }
 
   const msg = document.createElement('div');
   msg.textContent = content;
   msg.classList.add('message');
-  msg.dataset.content = content; 
+  msg.dataset.content = content;
 
-  let fragment = document.createDocumentFragment();
-  fragment.appendChild(msg);
-
-  if (type === 'filtered') {
-    const existingMessage = document.querySelector(`div[data-content="${content.replace(/"/g, '\\"')}"]`);
-    if (!existingMessage) {
-      logger.appendChild(fragment);
-      browser.storage.local.set({ loggerState: logger.innerHTML });
-
-      if (logger.scrollTop + logger.clientHeight === logger.scrollHeight) {
-        logger.scrollTop = logger.scrollHeight;
-      }
-    }
-  } else {
-    logger.appendChild(fragment);
-  }
-
-  browser.storage.local.set({ [`logs_${message.tabId}`]: logger.innerHTML }, function() {
-    if (browser.runtime.lastError) {
-      let retryCount = 0;
-      let maxRetries = 3;
-      while (browser.runtime.lastError && retryCount < maxRetries) {
-        browser.storage.local.set({ [`logs_${message.tabId}`]: logger.innerHTML });
-        retryCount++;
-      }
-    }
-  });
+  logger.appendChild(msg);
 }
 
 function refreshLogger() {
@@ -217,7 +211,7 @@ function refreshLogger() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   logger = document.getElementById('logger');
   const addBtn = document.getElementById('add');
   const removeBtn = document.getElementById('remove');
@@ -230,64 +224,79 @@ document.addEventListener('DOMContentLoaded', () => {
   let noBtn = document.getElementById('noBtn');
   let originalPopupSize;
   const storage = browser.storage.sync || browser.storage.local;
-  
-  storage.get(['blacklistedWebsites', 'enableLogger'], (data) => {
-    if (!browser.runtime.lastError) {
-      const blacklistedWebsites = data.blacklistedWebsites || [];
-      updateBlacklistedWebsites(blacklistedWebsites);
-      removeBtn.disabled = blacklistedWebsites.length === 0;
-      if (!data.enableLogger) {
-        toggleLoggerBtn.style.display = 'none';
-      } else {
-        toggleLoggerBtn.style.display = 'block';
+
+  logger = document.getElementById('logger');
+
+port.onMessage.addListener(function (message) {
+    if (!logger) logger = document.getElementById('logger');
+        
+    if (message && Array.isArray(message.messages)) {
+        browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
+            if (!tabs[0]) return;
+            const currentTabId = tabs[0].id;
+            
+            message.messages
+                .filter(m => m.tabId === currentTabId)
+                .forEach(msg => {
+                    // Handle stats messages
+                    if (msg.type === 'stats') {
+                        handleStatsUpdated(msg.content);
+                    }
+                    // Handle ad stats
+                    else if (msg.type === 'adStats') {
+                        handleAdStatsUpdated(msg.content);
+                    }
+                    // Handle filtered/unfiltered messages
+                    else if (msg.type === 'filtered' || msg.type === 'unfiltered') {
+                        appendMessage(msg.content);
+                    }
+                });
+        });
+    }
+});
+  try {
+    const response = await browser.runtime.sendMessage({ command: 'getBlacklist' });
+    if (response && response.blacklistedWebsites) {
+      updateBlacklistedWebsites(response.blacklistedWebsites);
+      removeBtn.disabled = response.blacklistedWebsites.length === 0;
+    }
+  } catch (e) {
+    storage.get(['blacklistedWebsites', 'enableLogger'], (data) => {
+      if (!browser.runtime.lastError) {
+        const blacklistedWebsites = data.blacklistedWebsites || [];
+        updateBlacklistedWebsites(blacklistedWebsites);
+        removeBtn.disabled = blacklistedWebsites.length === 0;
+        if (!data.enableLogger) {
+          toggleLoggerBtn.style.display = 'none';
+        } else {
+          toggleLoggerBtn.style.display = 'block';
+        }
       }
-    } else {
-      let retryCount = 0;
-      let maxRetries = 3;
-      while (browser.runtime.lastError && retryCount < maxRetries) {
-        storage.get(['blacklistedWebsites', 'enableLogger']);
-        retryCount++;
-      }
+    });
+  }
+
+  browser.tabs.query({active: true, currentWindow: true}, (tabs) => {
+    if (browser.runtime.lastError) {
+      return;
+    }
+    if (tabs[0]) {
+      let activeTabId = tabs[0].id;
+      port.postMessage({command: 'getMessages', tabId: activeTabId});
     }
   });
 
-browser.tabs.query({active: true, currentWindow: true}, (tabs) => {
-  if (browser.runtime.lastError) {
-    return;
-  }
-  if (tabs[0]) {
-    let activeTabId = tabs[0].id;
-    port.postMessage({command: 'getMessages', tabId: activeTabId});
+  port.onMessage.addListener(function (message) {
+    if (message.command === 'reloadMessages') {
+      const existingMessages = document.querySelectorAll(
+        '.message, div[data-type="statsUpdated"], div[data-type="adStatsUpdated"]'
+      );
+      existingMessages.forEach(msg => msg.remove());
 
-    let key = `${activeTabId}`;
-    browser.storage.local.get(key, function(data) {
-      let messages = data[key] || [];
-      messages.forEach((message) => {
-        if (message.type === 'stats') {
-          handleStatsUpdated(message.content);
-        } else if (message.type === 'adStats') {
-          handleAdStatsUpdated(message.content);
-        } else {
-          appendMessage(message.content);
-        }
+      browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
+        if (tabs[0]) port.postMessage({command: 'getMessages', tabId: tabs[0].id});
       });
-    });
-  }
-});
-
-port.onMessage.addListener(function (message) {
-  if (message.command === 'reloadMessages') {
-    const existingMessages = document.querySelectorAll('.message, div[data-type="statsUpdated"], div[data-type="adStatsUpdated"]');
-    existingMessages.forEach(message => message.remove());
-
-    browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
-      if (tabs[0]) {
-        let currentTabId = tabs[0].id;
-        port.postMessage({command: 'getMessages', tabId: currentTabId});
-      }
-    });
-  }
-});
+    }
+  });
 
 document.getElementById('options-link').addEventListener('click', function(event) {
   event.preventDefault(); 
@@ -312,7 +321,6 @@ browser.storage.onChanged.addListener(function(changes, namespace) {
 
 toggleLoggerBtn.addEventListener('click', function () {
   if (!logger.classList.contains('visible')) {
-    // Store the original size of the popup
     originalPopupSize = popup.style.height;
 
     logger.classList.add('visible'); // Show logger
@@ -323,7 +331,6 @@ toggleLoggerBtn.addEventListener('click', function () {
     refreshBtn.style.display = 'none'; // Hide refresh button
     popup.classList.remove('popup-expanded');
 
-    // Restore the original size of the popup
     popup.style.height = originalPopupSize;
   }
 });

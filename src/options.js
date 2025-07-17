@@ -92,6 +92,18 @@ function updateBlacklistedWebsites(blacklistedWebsites) {
   blacklistedTextarea.setAttribute('readonly', '');
 }
 
+// Fetch blacklist from background on load
+async function fetchAndSetBlacklist() {
+  try {
+    const response = await browser.runtime.sendMessage({ command: 'getBlacklist' });
+    if (response && response.blacklistedWebsites) {
+      updateBlacklistedWebsites(response.blacklistedWebsites);
+    }
+  } catch (e) {
+    console.error('Failed to fetch blacklist:', e);
+  }
+}
+
 function openTab(tabId) {
   const pages = document.getElementsByClassName('page');
   Array.from(pages).forEach(page => page.style.display = 'none');
@@ -151,6 +163,8 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });  
 
+  fetchAndSetBlacklist();
+
   updateEditButtonState();
   updateExportButtonState();
 
@@ -197,6 +211,8 @@ browser.runtime.onMessage.addListener(function(message) {
       storage.set({ blacklistedWebsites });
       updateBlacklistedWebsites(blacklistedWebsites);
     });
+  } else if (message.command === 'updateBlacklist' && message.blacklistedWebsites) {
+    updateBlacklistedWebsites(message.blacklistedWebsites);
   }
 });
 
