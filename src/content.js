@@ -25,7 +25,7 @@ this.port.onDisconnect.addListener(() => {
 
     this.lastSearchQuery = '';
     this.searchId = 0;
-    // Use feature detection to ensure compatibility with both Manifest V2 and V3
+
     const storage = browser.storage.sync || browser.storage.local;
     storage.get(['enableSearchFilter', 'enableSponsoredFilter', 'enableLogger'], (data) => {
       this.enableSearchFilter = data.enableSearchFilter;
@@ -37,7 +37,6 @@ this.port.onDisconnect.addListener(() => {
   }
 
   async fetchAndSetBlacklist() {
-    // Request the blacklist from the background script
     try {
       const response = await browser.runtime.sendMessage({ command: 'getBlacklist' });
       if (response && response.blacklistedWebsites) {
@@ -183,11 +182,9 @@ handlePageNavigation = async () => {
 
 
   normalizeWebsite(website) {
-    // Remove protocol, www, and trailing slash
     return website.replace(/^(https?:\/\/)?(www\.)?/, '').replace(/\/$/, '').toLowerCase();
   }
 
-  // Enhanced pattern-based blacklist check (supports wildcards and subdomains)
   isPatternBlacklisted(hostname) {
     if (!hostname || this.blacklistedWebsites.size === 0) return false;
     hostname = hostname.toLowerCase();
@@ -205,7 +202,6 @@ handlePageNavigation = async () => {
     return false;
   }
 
-  // Robust async blacklist check for URLs (uses pattern-based matching)
   isBlacklisted(url) {
     if (this.urlCheckPromises.has(url)) {
       return this.urlCheckPromises.get(url);
@@ -347,7 +343,6 @@ buildFilteredMessage(url, header, hostname) {
   };
 }
 
-  // --- Modern, resilient Google SERP filtering using data-rpos and batch processing ---
   GoogleDescription = {
     root: 'div[data-rpos]',
     link: 'a[href]',
@@ -374,7 +369,7 @@ buildFilteredMessage(url, header, hostname) {
     if (shouldBlock !== info.blocked) {
       info.blocked = shouldBlock;
       root.classList.toggle('advanced-hidden', shouldBlock);
-      // Logger integration: send message when block state changes
+
       const messages = [];
       if (shouldBlock) {
         this.filteredCount++;
@@ -402,17 +397,16 @@ buildFilteredMessage(url, header, hostname) {
 
   setupSERPObserver() {
     this.injectAdvancedHiddenStyle();
-    // Initial pass
+
     const roots = Array.from(document.querySelectorAll(this.GoogleDescription.root));
     roots.forEach(root => this.processResult(root));
 
-    // Batch mutations via RAF
     const observer = new MutationObserver(records => {
       this.observerPending.push(...records);
       if (!this.observerScheduled) {
         this.observerScheduled = true;
         requestAnimationFrame(() => {
-          // find which roots changed
+
           const touched = new Set();
           for (let { target } of this.observerPending) {
             const r = target.closest(this.GoogleDescription.root);
@@ -428,13 +422,12 @@ buildFilteredMessage(url, header, hostname) {
     this.serpObserver = observer;
   }
 
-  // Replace old filterSearchResults with new resilient version
   async filterSearchResults(rejudge = false) {
     if (!this.enableSearchFilter) return;
     if (!this.serpObserver) {
       this.setupSERPObserver();
     } else {
-      // Re-process all roots if rejudge
+
       if (rejudge) {
         const roots = Array.from(document.querySelectorAll(this.GoogleDescription.root));
         await Promise.all(roots.map(root => this.processResult(root)));
@@ -442,7 +435,6 @@ buildFilteredMessage(url, header, hostname) {
     }
     await this.filterSponsoredContainers();
 
-    // --- Batch logger update: send all filtered results and stats after search/rejudge ---
     if (this.enableLogger) {
       const filteredMessages = [];
       let filteredCount = 0;
@@ -455,7 +447,7 @@ buildFilteredMessage(url, header, hostname) {
           });
         }
       }
-      // Always send stats message first
+
       const messages = [
         {
           type: 'stats',
@@ -475,7 +467,7 @@ async sendMessages(messages) {
   if (!messages || messages.length === 0) {
     return;
   }
-  // Add tabId to every message
+
   const tabbedMessages = messages.map(msg => ({...msg, tabId}));
   try {
     this.port.postMessage({
@@ -518,18 +510,18 @@ isDtldBlacklisted(dtld) {
     if (!this.enableSponsoredFilter) {
       return;
     }
-    // Updated selectors for modern Google sponsored content
+
     const sponsoredContent = Array.from(this.identifyElements('[data-dtld], [data-entitytype="Ad"]', container));
     if (sponsoredContent.length === 0) {
       return;
     }
     const hasBlacklistedWebsites = this.blacklistedWebsites.size !== 0;
     let promises = sponsoredContent.map(async (content) => {
-      // Try to extract dtld or fallback to link
+
       let dtld = content.getAttribute('data-dtld');
       let urlToCheck = null;
       if (!dtld) {
-        // Try to find a link inside the ad
+
         let link = content.querySelector('a[href]');
         if (link) {
           urlToCheck = link.href.trim();
@@ -561,7 +553,7 @@ isDtldBlacklisted(dtld) {
     if (!this.enableSponsoredFilter) {
       return;
     }
-    // Updated selectors for modern Google sponsored containers
+
     const sponsoredContainers = Array.from(this.identifyElements('[data-pla][data-pla-slot], div.uEierd, [data-entitytype="Ad"]'));
     await Promise.all(sponsoredContainers.map(async (container) => {
       if (!container.hasAttribute('data-container-filtered')) {
