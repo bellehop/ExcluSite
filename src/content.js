@@ -180,7 +180,6 @@ handlePageNavigation = async () => {
   }
 }
 
-
   normalizeWebsite(website) {
     return website.replace(/^(https?:\/\/)?(www\.)?/, '').replace(/\/$/, '').toLowerCase();
   }

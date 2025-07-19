@@ -319,20 +319,12 @@ browser.storage.onChanged.addListener(function(changes, namespace) {
   }
 });
 
-toggleLoggerBtn.addEventListener('click', function () {
-  if (!logger.classList.contains('visible')) {
-    originalPopupSize = popup.style.height;
-
-    logger.classList.add('visible'); // Show logger
-    refreshBtn.style.display = 'inline-block'; // Show refresh button
-    popup.classList.add('popup-expanded');
-  } else {
-    logger.classList.remove('visible'); // Hide logger
-    refreshBtn.style.display = 'none'; // Hide refresh button
-    popup.classList.remove('popup-expanded');
-
-    popup.style.height = originalPopupSize;
-  }
+toggleLoggerBtn.addEventListener('click', function() {
+  const isVisible = logger.classList.toggle('visible');
+  
+  refreshBtn.style.display = isVisible 
+    ? 'inline-block' 
+    : 'none';
 });
 
 document.getElementById('refresh').addEventListener('click', () => {

@@ -1,40 +1,47 @@
   h1 {
-    color: #000000;
-    font-size: 18px;
-    margin-top: 15px;
-    margin-bottom: 10px;
-    font-family: 'Roboto', sans-serif;
-
-    border-bottom: 1px solid #D4D0C8;
-  }
+    margin: 20px 0 10px 0;
+      font-size: 1.4rem;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #aaa;
+      font-family: 'Roboto', sans-serif;
+    }
 
   #website:invalid {
       border-color: red;
     }
 
-    #add, #remove {
-      margin-top: 10px;
-      padding: 6px 10px;
-      border-radius: 5px;
-      margin-right: 4px;
+#add, #remove {
+padding: 7px 8px;
+  margin-right: 2px;
+  font-family: "Roboto", sans-serif;
+  font-weight: bold;
+  font-size: 0.93em;
+  min-height: auto;
+  height: auto;
 
-      font-weight: bold;
-      cursor: pointer;
-      font-family: 'Roboto', sans-serif;
-      background-color: #C0C0C0;
-  
-      border: 1px solid #808080;
-  
-      box-shadow: 2px 2px 0px #808080;
-      color: #000000;
+    background-color: #C0C0C0;
+    color: #000000;
+    cursor: pointer;
+    transition: all 0.1s ease;
+    border: 2px solid #7f9db9;
+    border-radius: 3px;
+    box-shadow: 
+        inset 2px 2px 2px #ffffff, 
+        inset -2px -2px 2px #9db7ff;
+    flex: 1;
+}
 
-  transition: all 0.001s ease-in-out;
+#add:active, #remove:active {
+  box-shadow: 
+    inset 0px 0px 2px #ffffff, 
+    inset 0px 0px 2px #9db7ff;
+  transform: translateY(2px);
 }
 
 button:active {
-  box-shadow: 0px 2px 10px rgba(0,0,0,0.2);
-  transform: translateY(3px);
-}
+      transform: translateY(2px);
+    }
+    
 
 #padding-div {
   padding: 5px;

@@ -19,75 +19,113 @@
   font-style: normal;
 }
 
-@media (max-width: 600px) {
-  #logger {
-    font-size: 12px;
-  }
-  textarea, input[id="website"] {
-    width: 100%;
-  }
-  html {
-    font-size: 14px;
-  }
-  a {
-  position: absolute;
-  bottom: 0;
-  left: 2;  
-  font-size: small;
-  }
-}
+    @media (max-width: 600px) {
+      #logger {
+        font-size: 12px;
+        max-height: 40vh; /* More mobile-friendly height */
+      }
+      textarea, input[id="website"] {
+        width: 100%;
+      }
+      html {
+        font-size: 14px;
+      }
+      #terminal {
+        top: 8px;
+        right: 8px;
+        gap: 5px;
+      }
+      #options-link {
+        bottom: 8px;
+        left: 8px;
+      }
+    }
 
 body {
-  min-width: 60vh;
-  max-width: 600px;
-    background-color: #D3D3D3;
-    padding: auto;
-    max-height: 500px;
-    font-size: 1rem;
-    margin-bottom: 10vh;
- }
+      min-width: 300px;
+      max-width: 600px;
+      background-color: #D3D3D3;
+      padding: 0;
+      margin: 0;
+      font-size: 1rem;
+
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
  html {
   font-size: 16px;
 }
 
-#popup {
-  transition: height 0.6s ease-in-out, width 0.6s ease-in-out, padding 0.6s ease-in-out;
+#options-link {
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+  z-index: 10;
 }
 
-.popup-expanded {
-  width: 600px;
-}
+#popup {
+      min-width: 300px;
+      max-width: 600px;
+      padding: 40px 15px 50px; /* Increased top/bottom padding */
+      box-sizing: border-box;
+      position: relative;
+    }
+
+#logger.visible {
+      max-height: 50vh; /* Restore original height */
+      opacity: 1;
+      overflow-y: auto;
+    }
+
 #toggle-logger {
     background: transparent;
     border: none;
     color: #333;
     top: 5px;
 }
-button#toggle-logger {
-  margin-right: 1px;
-  box-shadow: none; 
-  border-radius: 0;
-  margin-top: 10px;
-  cursor: pointer;
-  position: inherit;
-}
-button#refresh {
-  box-shadow: none; 
-  border-radius: 0;
-  margin-top: 10px;
-  cursor: pointer;
-  position: inherit;
-  background: transparent;
-  border: none;
-  color: #333;
-  padding: 3px;
-}
+
+button:active {
+      transform: translateY(2px);
+    }
+
+button#toggle-logger, 
+    button#refresh {
+      width: 32px;
+      height: 32px;
+      margin: 0;
+      padding: 5px;
+      background: rgba(255,255,255,0.7);
+      border: 1px solid #7f9db9;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    button#refresh {
+      display: none;
+    }
+
+#terminal {
+      display: flex;
+      justify-content: flex-end;
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      gap: 8px;
+      z-index: 100;
+    }
 
 #logger {
   line-height: 1.5;
   width: 100%;
   height: 20vh;
-  max-height: 50vh;
+  max-height: 0;
+  
+  margin: 10px 0;
   margin-bottom: 10px;
   margin-top: 5px;
   font-weight: lighter;      
@@ -103,15 +141,8 @@ button#refresh {
   border-radius: 10px;
   box-shadow: inset 5px 5px 10px #000000;
   opacity: 0;
-  max-height: 0;
   overflow: hidden;
-  transition: opacity 0.3s, max-height 0.3s;
-}
-
-#logger.visible {
-  opacity: 1;
-  max-height: 50vh;
-  overflow-y: auto;
+  transition: max-height 0.4s ease, opacity 0.4s ease;
 }
 
 .icon-button {
@@ -123,12 +154,6 @@ button#refresh {
 }
 #yesBtn, #noBtn {
   display: none;
-}
-#terminal {
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: auto auto;
-  justify-items: end;
 }
   textarea, input[id="website"] {
   width: 96.4%;
@@ -142,40 +167,81 @@ button#refresh {
   
   color: #000000;  
 }
+
   input[id="website"]:focus {
   outline: none;
   box-shadow: 0 0 5px #808080;
 }
+
   textarea {
     margin-top: 1px;
     line-height: 1.5;
     width: 95%;
-    height: 40vh;
-    max-height: 40.5vh;
-    font-weight: bold;
+      font-size: 14px;
+      min-height: 150px;
+      max-height: 50vh;
     font-family: 'Consolas', 'Inconsolata', 'Courier New', Courier, monospace;
-    background-color: #333;
-    color: white;
-    resize: none;
-    align-items: center;
-    padding: 3px 3px;
-  }
+    background-color: #222;
+      color: #e0e0e0;
+      resize: none; /* Remove resize for stability */
+    }
+
+  #center-div {
+      display: flex;
+      flex-direction: column;
+      margin: 15px 0;
+    }
+
+h1 + div {
+  margin-top: 15px;
+}
+
+.action-buttons {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0;
+    }
+#add, #remove {
+      padding: 7px 8px !important;
+      min-height: auto !important;
+      height: auto !important;
+      margin-top: 10px !important;
+      font-size: 0.93em !important;
+    }
+    
 </style>
 </head>
 <body>
-  <div id="popup">
-<div id="terminal">   
-  <div style="display: flex; flex-direction: row;">
-    <button id="refresh" class="icon-button" style="display: none;" title="Clear"><img src="icons/refresh.svg" alt="Refresh"></button>
-    <button id="toggle-logger" class="icon-button" title="Logger Terminal"><img src="icons/terminal.svg" alt="Terminal"></button>
-  </div>  
-  <div id="logger" class="hidden"></div>
-</pre> 
-</div>
-<div style="padding: 5px;">
-  <div style="justify-content: center; display: flex; flex-direction: column;">
-    <input type="text" id="website" placeholder="Enter Domain (e.g., example.com)">
+<div id="popup">
+ <div id="terminal">
+    <button id="refresh" class="icon-button" title="Clear">
+      <img src="icons/refresh.svg" alt="Refresh" width="20" height="20">
+    </button>
+    <button id="toggle-logger" class="icon-button" title="Logger Terminal">
+      <img src="icons/terminal.svg" alt="Terminal" width="20" height="20">
+    </button>
   </div>
+  
+ <div id="content">
+    <!-- Logger terminal (expands within content area) -->
+    <div id="logger" class="hidden"></div>
+
+    <!-- Main content -->
+    <div id="center-div">
+      <input type="text" id="website" placeholder="Enter Domain (e.g., example.com)">
+    </div>
+
+  <div class="action-buttons">
+      <button id="add">Add to blacklist</button>
+      <button id="remove">Remove from blacklist</button>
+    </div>
+    
+    <!-- Blacklist section -->
+    <h1>Blacklisted Websites</h1>
+    <textarea id="blacklistedWebsites" readonly></textarea>
+  </div>
+</div>
+
   <div id="modal" class="modal">
     <div class="modal-content">
       <span class="close">×</span>
@@ -184,16 +250,12 @@ button#refresh {
       <button id="noBtn">No</button>
     </div>
   </div>  
-  <button id="add">Add to blacklist</button>
-  <button id="remove">Remove from blacklist</button>
-</div>
-<h1>Blacklisted Websites</h1>
-<div style="outline: none;">
-  <textarea id="blacklistedWebsites" readonly></textarea>
-</div>
-</div>
-<div>
-  <a href="options.html" target="_blank" id="options-link"> <img src="icons/setting.svg" alt="Settings"></a>
+  
+    <div>
+      <a href="options.html" target="_blank" id="options-link"> 
+       <img src="icons/setting.svg" alt="Settings">
+      </a>
+    </div>
 </div>
 <script src="popup.js" defer></script>
 </body>
