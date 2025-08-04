@@ -9,7 +9,12 @@
   #website:invalid {
       border-color: red;
     }
-
+.message {
+  color: beige;
+  font-family: 'Inconsolata', monospace;
+  padding: 2px 0;
+  white-space: pre-wrap;
+}
 #add, #remove {
 padding: 7px 8px;
   margin-right: 2px;

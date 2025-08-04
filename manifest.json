@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "ExcluSite",
-  "version": "2.7.1",
+  "version": "2.7.2",
   "description": "Hide Google search results from specified domains",
   "permissions": [
     "webNavigation",
@@ -604,7 +604,7 @@
   ],
   "applications": {
     "gecko": {
-      "id": "exclusite@zppts.com",
+      "id": "excluSite@zppts.com",
       "strict_min_version": "102.0"
     }
   }  
