@@ -276,35 +276,34 @@ getTabId() {
   });
 }
 
-async setupSearchBoxObserver() {
+  async setupSearchBoxObserver() {
     if (!this.enableLogger) {
       if (this.searchBoxObserver) {
         this.searchBoxObserver.disconnect();
       }
       return;
     }
-  this.searchBoxObserver = new MutationObserver(async (mutations) => {
-    const searchBox = document.querySelector('input[name="q"]');
-    if (searchBox && searchBox.value !== this.lastSearchQuery) {
-      this.displayedResults.clear();
-      let tabId = await this.getTabId();
-      if (tabId !== undefined) {
-        if (searchBox.value !== this.lastSearchQuery) {
+    this.searchBoxObserver = new MutationObserver(async (mutations) => {
+      const searchBox = document.querySelector('input[name="q"]');
+      if (searchBox && searchBox.value !== this.lastSearchQuery) {
+        // Robust: increment searchId and update lastSearchQuery on every new search
+        this.searchId++;
+        this.lastSearchQuery = searchBox.value;
+        this.displayedResults.clear();
+        let tabId = await this.getTabId();
+        if (tabId !== undefined) {
           this.sendportMessage(this.searchQueryPort, {
-            command: 'searchQueryChanged', 
+            command: 'searchQueryChanged',
             newSearchQuery: searchBox.value,
             searchId: this.searchId,
             timestamp: Date.now(),
             tabId: tabId
           });
-          this.lastSearchQuery = searchBox.value;
         }
       }
-      this.searchId++;
-    }
-  });
-  this.searchBoxObserver.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['value'] });
-}
+    });
+    this.searchBoxObserver.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['value'] });
+  }
 
 sendportMessage(port, message) {
   let retries = 3;
@@ -458,26 +457,18 @@ buildFilteredMessage(url, header, hostname) {
     }
   }
 
-async sendMessages(messages) {
-  if (!this.enableLogger) {
-    return;
+  async sendMessages(messages) {
+    if (!this.enableLogger) return;
+    let tabId = await this.getTabId();
+    if (!messages || messages.length === 0) return;
+    // Attach current searchId to all outgoing messages
+    const tabbedMessages = messages.map(msg => ({...msg, tabId, searchId: this.searchId}));
+    try {
+      this.port.postMessage({ command: 'logMessages', messages: tabbedMessages });
+    } catch (error) {
+      // fallback or queue logic if needed
+    }
   }
-  let tabId = await this.getTabId();
-  if (!messages || messages.length === 0) {
-    return;
-  }
-
-  const tabbedMessages = messages.map(msg => ({...msg, tabId}));
-  try {
-    this.port.postMessage({
-  command: 'logMessages',
-  messages: tabbedMessages,
-  tabId
-});
-  } catch (error) {
-    console.error('Failed to send logger messages via port:', error);
-  }
-}
 
 async sendAdStatsMessages() {
   if (this.newAdsCount === 0) {

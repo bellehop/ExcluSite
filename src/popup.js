@@ -1,30 +1,50 @@
+
 let logger;
 let port = browser.runtime.connect({name: "popup-logger"});
 const popup = document.getElementById('popup');
 const toggleLoggerBtn = document.getElementById('toggle-logger');
 const urlRegexp = /^[a-zA-Z0-9.-]+\.(com|org|net|edu|gov|mil|aero|asia|biz|cat|coop|info|int|jobs|mobi|museum|name|post|pro|tel|travel|xxx|ac|ad|ae|af|ag|ai|al|am|an|ao|aq|ar|as|at|au|aw|ax|az|ba|bb|bd|be|bf|bg|bh|bi|bj|bm|bn|bo|br|bs|bt|bv|bw|by|bz|ca|cc|cd|cf|cg|ch|ci|ck|cl|cm|cn|co|cr|cu|cv|cx|cy|cz|de|dj|dk|dm|do|dz|ec|ee|eg|er|es|et|eu|fi|fj|fk|fm|fo|fr|ga|gb|gd|ge|gf|gg|gh|gi|gl|gm|gn|gp|gq|gr|gs|gt|gu|gw|gy|hk|hm|hn|hr|ht|hu|id|ie|il|im|in|io|iq|ir|is|it|je|jm|jo|jp|ke|kg|kh|ki|km|kn|kp|kr|kw|ky|kz|la|lb|lc|li|lk|lr|ls|lt|lu|lv|ly|ma|mc|md|me|mg|mh|mk|ml|mm|mn|mo|mp|mq|mr|ms|mt|mu|mv|mw|mx|my|mz|na|nc|ne|nf|ng|ni|nl|no|np|nr|nu|nz|om|pa|pe|pf|pg|ph|pk|pl|pm|pn|pr|ps|pt|pw|py|qa|re|ro|rs|ru|rw|sa|sb|sc|sd|se|sg|sh|si|sj|Ja|sk|sl|sm|sn|so|sr|ss|st|su|sv|sx|sy|sz|tc|td|tf|tg|th|tj|tk|tl|tm|tn|to|tp|tr|tt|tv|tw|tz|ua|ug|uk|us|uy|uz|va|vc|ve|vg|vi|vn|vu|wf|ws|ye|yt|yu|za|zm|zw)$/;
 
+let currentSearchId = null;
+
+
+// Listen for search context changes and always clear & request new messages
 port.onMessage.addListener(function (message) {
   if (!logger) logger = document.getElementById('logger');
-  
-  if (message.type === 'messageChunk' && Array.isArray(message.chunk)) {
-    processMessages(message.chunk);
+  if (message.type === 'searchContextUpdate') {
+    currentSearchId = message.searchId;
+    clearLogger();
+    // Request new messages for this search context
+    browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
+      if (tabs[0]) {
+        port.postMessage({command: 'getMessages', tabId: tabs[0].id});
+      }
+    });
+    return;
   }
-  else if (message && Array.isArray(message.messages)) {
+  if (message.type === 'fullMessages' && Array.isArray(message.messages)) {
     processMessages(message.messages);
   }
 });
+
+function clearLogger() {
+  if (!logger) logger = document.getElementById('logger');
+  while (logger && logger.firstChild) {
+    logger.removeChild(logger.firstChild);
+  }
+}
 
 function processMessages(messages) {
   browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
     if (!tabs[0]) return;
     const currentTabId = tabs[0].id;
-    
-    messages.filter(m => m.tabId === currentTabId).forEach(msg => {
-      if (msg.type === 'stats') handleStatsUpdated(msg.content);
-      else if (msg.type === 'adStats') handleAdStatsUpdated(msg.content);
-      else if (msg.type === 'filtered' || msg.type === 'unfiltered') appendMessage(msg.content);
-    });
+    // Filter by both tabId and currentSearchId
+    messages.filter(m => m.tabId === currentTabId && m.searchId === currentSearchId)
+      .forEach(msg => {
+        if (msg.type === 'stats') handleStatsUpdated(msg.content);
+        else if (msg.type === 'adStats') handleAdStatsUpdated(msg.content);
+        else if (msg.type === 'filtered' || msg.type === 'unfiltered') appendMessage(msg.content);
+      });
   });
 }
 
@@ -227,33 +247,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   logger = document.getElementById('logger');
 
-port.onMessage.addListener(function (message) {
+  // Helper to always show the logger terminal button
+  function ensureLoggerButtonVisible() {
+    if (toggleLoggerBtn) toggleLoggerBtn.style.display = 'block';
+  }
+
+  port.onMessage.addListener(function (message) {
     if (!logger) logger = document.getElementById('logger');
-        
     if (message && Array.isArray(message.messages)) {
-        browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
-            if (!tabs[0]) return;
-            const currentTabId = tabs[0].id;
-            
-            message.messages
-                .filter(m => m.tabId === currentTabId)
-                .forEach(msg => {
-                    // Handle stats messages
-                    if (msg.type === 'stats') {
-                        handleStatsUpdated(msg.content);
-                    }
-                    // Handle ad stats
-                    else if (msg.type === 'adStats') {
-                        handleAdStatsUpdated(msg.content);
-                    }
-                    // Handle filtered/unfiltered messages
-                    else if (msg.type === 'filtered' || msg.type === 'unfiltered') {
-                        appendMessage(msg.content);
-                    }
-                });
-        });
+      browser.tabs.query({active: true, currentWindow: true}, function(tabs) {
+        if (!tabs[0]) return;
+        const currentTabId = tabs[0].id;
+        message.messages
+          .filter(m => m.tabId === currentTabId)
+          .forEach(msg => {
+            if (msg.type === 'stats') {
+              handleStatsUpdated(msg.content);
+            } else if (msg.type === 'adStats') {
+              handleAdStatsUpdated(msg.content);
+            } else if (msg.type === 'filtered' || msg.type === 'unfiltered') {
+              appendMessage(msg.content);
+            }
+          });
+      });
     }
-});
+    ensureLoggerButtonVisible();
+  });
   try {
     const response = await browser.runtime.sendMessage({ command: 'getBlacklist' });
     if (response && response.blacklistedWebsites) {
@@ -266,10 +285,11 @@ port.onMessage.addListener(function (message) {
         const blacklistedWebsites = data.blacklistedWebsites || [];
         updateBlacklistedWebsites(blacklistedWebsites);
         removeBtn.disabled = blacklistedWebsites.length === 0;
-        if (!data.enableLogger) {
+        // Only hide if enableLogger is explicitly false, otherwise always show
+        if (data.enableLogger === false) {
           toggleLoggerBtn.style.display = 'none';
         } else {
-          toggleLoggerBtn.style.display = 'block';
+          ensureLoggerButtonVisible();
         }
       }
     });
@@ -314,9 +334,15 @@ document.getElementById('options-link').addEventListener('click', function(event
 browser.storage.onChanged.addListener(function(changes, namespace) {
   for (let key in changes) {
     if (key === 'enableLogger') {
-      toggleLoggerBtn.style.display = changes[key].newValue ? 'block' : 'none';
+      if (changes[key].newValue === false) {
+        toggleLoggerBtn.style.display = 'none';
+      } else {
+        ensureLoggerButtonVisible();
+      }
     }
   }
+  // Always ensure button is visible after any storage change
+  ensureLoggerButtonVisible();
 });
 
 toggleLoggerBtn.addEventListener('click', function() {
@@ -325,10 +351,12 @@ toggleLoggerBtn.addEventListener('click', function() {
   refreshBtn.style.display = isVisible 
     ? 'inline-block' 
     : 'none';
+  ensureLoggerButtonVisible();
 });
 
 document.getElementById('refresh').addEventListener('click', () => {
   refreshLogger();
+  ensureLoggerButtonVisible();
 });
 
 span.onclick = () => {

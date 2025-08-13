@@ -340,11 +340,12 @@ browser.tabs.onUpdated.addListener(async function(tabId, changeInfo, tab) {
           urlCheckCache[tab.url] = result;
         }
 
-        if (result) {
-          tabStates[tabId] = tabStates[tabId] || {};
+        // Always initialize tabStates[tabId] with a valid lastSearchId
+        if (!tabStates[tabId]) {
+          tabStates[tabId] = { lastSearchId: 0 };
+        } else if (typeof tabStates[tabId].lastSearchId === 'undefined') {
+          tabStates[tabId].lastSearchId = 0;
         }
-
-        tabStates[tabId] = tabStates[tabId] || {};
         tabStates[tabId].url = tab.url;
         tabStates[tabId].requestedBlacklist = true;
         saveData();
@@ -371,7 +372,6 @@ browser.tabs.onUpdated.addListener(async function(tabId, changeInfo, tab) {
             }
           }
         }
-        
       }
     }
   }
@@ -447,88 +447,50 @@ browser.runtime.onConnect.addListener(port => {
   }
 });
 
+// Atomic clear & redraw: replace storage per search, always send full set
 async function handleContentMessages(tabId, messages) {
   const key = `${tabId}`;
-  const data = await browser.storage.local.get(key);
-  const existingMessages = data[key] || [];
-
-if (!Array.isArray(messages)) {
-  console.error("Invalid messages format", messages);
-  return;
-}
-  const newMessages = messages.filter(msg => 
-    !existingMessages.some(em => 
-      em.content === msg.content && 
-      em.searchQuery === msg.searchQuery
-    )
-  );
-  
-  if (!newMessages.length) return;
-  
-  // PRESERVE TIMESTAMPS
-  const updatedMessages = [
-    ...existingMessages,
-    ...newMessages.map(m => ({
-      ...m,
-      timestamp: m.timestamp || Date.now()
-    }))
-  ].slice(-MAX_MESSAGES_PER_TAB);
-  
+  if (!Array.isArray(messages)) {
+    console.error("Invalid messages format", messages);
+    return;
+  }
+  // Only keep the last MAX_MESSAGES_PER_TAB
+  const updatedMessages = messages.slice(-MAX_MESSAGES_PER_TAB);
   await browser.storage.local.set({ [key]: updatedMessages });
-  
   if (ports.popup) {
-    deliverMessages(tabId, newMessages);
+    deliverMessages(tabId);
   }
 }
 
-function deliverMessages(tabId, messages) {
-  const CHUNK_SIZE = 25;
-  const totalChunks = Math.ceil(messages.length / CHUNK_SIZE);
-  
-  for (let i = 0; i < messages.length; i += CHUNK_SIZE) {
-    const chunk = messages.slice(i, i + CHUNK_SIZE);
-    
+// Always send only messages for the current searchId for the tab
+function deliverMessages(tabId) {
+  const key = `${tabId}`;
+  browser.storage.local.get(key, (data) => {
+    const allMessages = data[key] || [];
+    // Get the current searchId for this tab (default to -1 if not set)
+    const currentSearchId = (tabStates[tabId] && typeof tabStates[tabId].lastSearchId !== 'undefined')
+      ? tabStates[tabId].lastSearchId
+      : -1;
+    const filteredMessages = allMessages.filter(m => m.searchId === currentSearchId);
     try {
       ports.popup.postMessage({
-        type: 'messageChunk',
-        tabId: tabId,
-        chunk: chunk,
-        index: Math.floor(i/CHUNK_SIZE) + 1,
-        total: totalChunks
+        type: 'fullMessages',
+        messages: filteredMessages,
+        tabId
       });
     } catch (e) {
-      console.error("Pneumatic delivery failed", e);
+      console.error("Delivery to popup failed", e);
     }
-  }
+  });
 }
 
 async function handlePopupRequest(msg) {
   if (msg.command === 'getMessages') {
     const tabId = msg.tabId;
-    const key = `${tabId}`;
-    const data = await browser.storage.local.get(key);
-    
-    if (ports.popup) {
-      // CHUNKED DELIVERY FOR LARGE DATASETS
-      const messages = data[key] || [];
-      const CHUNK_SIZE = 50;
-      
-      for (let i = 0; i < messages.length; i += CHUNK_SIZE) {
-        const chunk = messages.slice(i, i + CHUNK_SIZE);
-        ports.popup.postMessage({
-          type: 'messageChunk',
-          tabId,
-          chunk,
-          index: Math.floor(i/CHUNK_SIZE) + 1,
-          total: Math.ceil(messages.length / CHUNK_SIZE)
-        });
-      }
-    }
-  }
-  else if (msg.command === 'reloadMessages') {
+    deliverMessages(tabId);
+  } else if (msg.command === 'reloadMessages') {
     const tabId = msg.tabId;
     await browser.storage.local.remove(`${tabId}`);
-    
     if (ports.popup) {
       ports.popup.postMessage({
         type: 'messagesReloaded',
