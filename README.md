@@ -1,38 +1,36 @@
-# ExcluSite
+# 🔍 ExcluSite - Smarter Search, Cleaner Results
 
-ExcluSite is a Firefox browser extension that automatically filters Google search results from blacklisted domains to enhance your online search experience. With ExcluSite, you can enjoy a cleaner and more relevant search experience by excluding unwanted results.
+[![Firefox Add-on](https://img.shields.io/amo/v/exclusite?label=Firefox%20Add-on&style=for-the-badge)](https://addons.mozilla.org/firefox/addon/exclusite/)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0)
+[![Privacy Focused](https://img.shields.io/badge/Privacy-Focused%20🔒-green?style=for-the-badge)](https://github.com/yourusername/exclusite)
 
-## Features
+> **Transform your Google search experience** by automatically hiding unwanted domains and sponsored content. ExcluSite gives you back control over your search results.
 
-- **Automatic Filtering:** Automatically filters unwanted search results based on a customizable blacklist.
-- **Customizable Blacklist:** Easily add or remove domains from your blacklist to tailor your search experience.
-- **User-Friendly Interface:** Simple and intuitive interface for easy management of your blacklist and settings.
-- **Smooth UI Transitions:** Ensures smooth expansion and collapse of the logger element within the popup.
-- **Performance Optimization:** Optimized to improve performance and filter search results quickly.
+![ExcluSite Demo](https://via.placeholder.com/800x400.png?text=ExcluSite+in+Action+-+Clean+Search+Results)
 
-## Installation
+## Why Choose ExcluSite?
 
-### Firefox
+- 🚫 **Block unwanted domains** from cluttering your search results
+- 🔍 **Focus on relevant content** by removing spam sites
+- **Hide sponsored ads** that masquerade as organic results
+- **Track what's being filtered** with the built-in activity logger
 
-1. Open Firefox and go to the Firefox Add-ons website.
-2. Search for "ExcluSite" in the search bar.
-3. Click on the "Add to Firefox" button to install the extension.
-4. Once installed, you can access ExcluSite from the browser toolbar.
+## 🎯 Key Features
 
-## Usage
+### 🛡️ Advanced Filtering
+- **Domain blocking** with wildcard support (`*.example.com`)
+- **Real-time filtering** as you browse Google search
+- **Sponsored content detection** for cleaner results
 
-1. Click on the ExcluSite icon in the browser toolbar to open the popup.
-2. Use the interface to add or remove domains from your blacklist.
-3. The extension will automatically filter search results from the blacklisted domains.
+### 🔧 Powerful Tools
+- **Import/Export** your blocklists in JSON format
+- **Bulk operations** for adding multiple domains at once
+- **Search statistics** showing how many results were filtered
 
-## Contributing
+## 🚀 Installation
 
-Contributions to improve ExcluSite are very appreciated! Please read CONTRIBUTING.md for guidelines on how to contribute.
-
-## License
-
-ExcluSite is licensed under the GNU General Public License (GPL). See the LICENSE file for more details.
-
-## Support
-
-If you encounter any issues or have any questions, please open an issue on the GitHub repository.
+### Firefox Users
+1. **[Install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exclusite/)**
+2. Click the ExcluSite icon in your toolbar
+3. Start adding domains to your blocklist
+4. Enjoy cleaner search results instantly!
