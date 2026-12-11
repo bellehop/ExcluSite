@@ -53,6 +53,7 @@ this.port.onDisconnect.addListener(() => {
       if (request.command === 'updateBlacklist' && request.blacklistedWebsites) {
         this.blacklistedWebsites = new Set(request.blacklistedWebsites);
         this.blacklistedWebsitesPromise = Promise.resolve(new Set(request.blacklistedWebsites));
+        this.resultsMap.clear();
         this.filterSearchResults(this.blacklistedWebsites, true);
         return;
       }
@@ -335,6 +336,7 @@ buildFilteredMessage(url, header, hostname) {
       this.resultsMap.set(root, info);
     }
     if (!info.hostname) return;
+    await this.blacklistedWebsitesPromise;
     const shouldBlock = this.isPatternBlacklisted(info.hostname);
     if (shouldBlock !== info.blocked) {
       info.blocked = shouldBlock;
