@@ -230,43 +230,6 @@ handlePageNavigation = async () => {
     return this.isPatternBlacklisted(normalizedDtld);
   }
 
-isBlacklisted(url) {
-  if (this.urlCheckPromises.has(url)) {
-    return this.urlCheckPromises.get(url);
-  }
-
-  let checkPromise = new Promise((resolve) => {
-    let actualUrl;
-    let hostname;
-    try {
-      actualUrl = new URL(url);
-      hostname = actualUrl.hostname.toLowerCase();
-    } catch (error) {
-      resolve(false);
-      return;
-    }    
-
-    if (hostname) {
-      this.blacklistedWebsitesPromise.then(blacklistedWebsites => {
-        let isBlacklisted = hostname.split('.').some((part, index, parts) => {
-          let subdomain = parts.slice(index).join('.');
-          return blacklistedWebsites.has(subdomain);
-        });
-        resolve(isBlacklisted);
-      });
-    } else {
-      resolve(false);
-    }
-  });
-
-  this.urlCheckPromises.set(url, checkPromise);
-
-  checkPromise.finally(() => {
-    this.urlCheckPromises.delete(url);
-  });
-
-  return checkPromise;
-}
 
 getTabId() {
   return new Promise(resolve => {
@@ -358,12 +321,21 @@ buildFilteredMessage(url, header, hostname) {
     if (!info) {
       const linkEl = root.querySelector(this.GoogleDescription.link);
       const url = linkEl?.href;
+      let hostname = null;
+      const cite = root.querySelector("cite");
+      if (cite) {
+        const visible = cite.textContent.split("\u203A")[0].trim();
+        try { hostname = new URL(visible.startsWith("http") ? visible : "https://" + visible).hostname; } catch (e) {}
+      }
+      if (!hostname && url) {
+        try { hostname = new URL(url).hostname; } catch (e) {}
+      }
       const title = root.querySelector(this.GoogleDescription.title)?.innerText;
-      info = { root, url, title, blocked: false };
+      info = { root, url, hostname, title, blocked: false };
       this.resultsMap.set(root, info);
     }
-    if (!info.url) return;
-    const shouldBlock = await this.isBlacklisted(info.url);
+    if (!info.hostname) return;
+    const shouldBlock = this.isPatternBlacklisted(info.hostname);
     if (shouldBlock !== info.blocked) {
       info.blocked = shouldBlock;
       root.classList.toggle('advanced-hidden', shouldBlock);
@@ -373,12 +345,12 @@ buildFilteredMessage(url, header, hostname) {
         this.filteredCount++;
         messages.push({
           type: 'filtered',
-          content: `FILTERED - "${info.title || info.url}", Hostname: ${(new URL(info.url)).hostname}`
+          content: `FILTERED - "${info.title || info.url}", Hostname: ${info.hostname}`
         });
       } else {
         messages.push({
           type: 'unfiltered',
-          content: `UNFILTERED - "${info.title || info.url}", Hostname: ${(new URL(info.url)).hostname}`
+          content: `UNFILTERED - "${info.title || info.url}", Hostname: ${info.hostname}`
         });
       }
       await this.sendMessages(messages);
@@ -441,7 +413,7 @@ buildFilteredMessage(url, header, hostname) {
           filteredCount++;
           filteredMessages.push({
             type: 'filtered',
-            content: `FILTERED - "${info.title || info.url}", Hostname: ${(new URL(info.url)).hostname}`
+            content: `FILTERED - "${info.title || info.url}", Hostname: ${info.hostname}`
           });
         }
       }
@@ -488,13 +460,6 @@ async sendAdStatsMessages() {
   this.newAdsCount = 0;
 }
 
-isDtldBlacklisted(dtld) {
-  if (this.blacklistedWebsites.length === 0) {
-    return false;
-  }
-  const normalizedDtld = this.normalizeWebsite(dtld);
-  return this.blacklistedWebsites.has(normalizedDtld);
-}
 
   async filterContainer(container) {
     if (!this.enableSponsoredFilter) {
