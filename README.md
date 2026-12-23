@@ -1,36 +1,34 @@
-# 🔍 ExcluSite - Smarter Search, Cleaner Results
+# ExcluSite
 
-[![Firefox Add-on](https://img.shields.io/amo/v/exclusite?label=Firefox%20Add-on&style=for-the-badge)](https://addons.mozilla.org/firefox/addon/exclusite/)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0)
-[![Privacy Focused](https://img.shields.io/badge/Privacy-Focused%20🔒-green?style=for-the-badge)](https://github.com/yourusername/exclusite)
+Hide unwanted websites from Google Search. Add a domain to your blacklist and ExcluSite removes matching results as you browse, including results from its subdomains.
 
-> **Transform your Google search experience** by automatically hiding unwanted domains and sponsored content. ExcluSite gives you back control over your search results.
+[![Firefox Add-on](https://img.shields.io/amo/v/exclusite?label=Firefox%20Add-on)](https://addons.mozilla.org/firefox/addon/exclusite/)
+[![GPL-3.0 license](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 
-![ExcluSite Demo](https://via.placeholder.com/800x400.png?text=ExcluSite+in+Action+-+Clean+Search+Results)
+## What it does
 
-## Why Choose ExcluSite?
+- Filters matching websites from Google Search results.
+- Optionally hides sponsored results that match your blacklist.
+- Keeps the blacklist available in the toolbar popup and options page.
+- Imports and exports the blacklist as JSON.
+- Provides an optional activity logger with filtering counts.
 
-- 🚫 **Block unwanted domains** from cluttering your search results
-- 🔍 **Focus on relevant content** by removing spam sites
-- **Hide sponsored ads** that masquerade as organic results
-- **Track what's being filtered** with the built-in activity logger
+## Install
 
-## 🎯 Key Features
+Install [ExcluSite from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exclusite/), then open the extension from the Firefox toolbar to manage your blacklist.
 
-### 🛡️ Advanced Filtering
-- **Domain blocking** with wildcard support (`*.example.com`)
-- **Real-time filtering** as you browse Google search
-- **Sponsored content detection** for cleaner results
+To run the development version:
 
-### 🔧 Powerful Tools
-- **Import/Export** your blocklists in JSON format
-- **Bulk operations** for adding multiple domains at once
-- **Search statistics** showing how many results were filtered
+1. Clone this repository.
+2. Open `about:debugging` in Firefox and select **This Firefox**.
+3. Choose **Load Temporary Add-on…** and select this repository's `manifest.json`.
 
-## 🚀 Installation
+## Use
 
-### Firefox Users
-1. **[Install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/exclusite/)**
-2. Click the ExcluSite icon in your toolbar
-3. Start adding domains to your blocklist
-4. Enjoy cleaner search results instantly!
+Open the toolbar popup to add or remove a domain. Use the settings page to edit the list, clear it, or import and export a JSON file.
+
+Enter domains without a protocol or `www` prefix (for example, `example.com`). A domain entry also matches its subdomains. Filtering can be enabled or disabled in settings; sponsored-content filtering and the activity logger are optional.
+
+## License
+
+ExcluSite is licensed under the [GNU General Public License, version 3](LICENSE).
