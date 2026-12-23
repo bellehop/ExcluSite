@@ -132,7 +132,7 @@ function createMessageElement(type, stats) {
     if (stats.filteredCount) {
       formattedMessage += `Number of filtered search results: ${stats.filteredCount}`;
       const spanElement = document.createElement('span');
-      spanElement.style.color = 'rgb(255,182,66)';
+      spanElement.style.color = '#e7eef8';
       spanElement.textContent = formattedMessage;
       messageElement.appendChild(spanElement);
     }
@@ -141,7 +141,7 @@ function createMessageElement(type, stats) {
     if (stats.filteredAdsCount) {
       formattedMessage += `Filtered Ads: ${stats.filteredAdsCount}`;
       const spanElement = document.createElement('span');
-      spanElement.style.color = 'rgb(184,39,98)';
+      spanElement.style.color = '#9dcaf3';
       spanElement.textContent = formattedMessage;
       messageElement.appendChild(spanElement);
     }

@@ -55,7 +55,7 @@ function isValidDomain(domain) {
 }
 
 function normalizeWebsite(website) {
-  return website.replace(/^(http:\/\/|https:\/\/|www\.)/, '').replace(/\/$/, '');
+  return website.replace(/^(https?:\/\/|www\.)/i, '').replace(/\/$/, '');
 }
 
 function saveBlacklistedWebsites(blacklistedWebsites) {
@@ -109,10 +109,15 @@ function openTab(tabId) {
   Array.from(pages).forEach(page => page.style.display = 'none');
 
   const tabs = document.getElementsByClassName('tab');
-  Array.from(tabs).forEach(tab => tab.classList.remove('active'));
+  Array.from(tabs).forEach(tab => {
+    tab.classList.remove('active');
+    tab.removeAttribute('aria-current');
+  });
 
   document.getElementById(tabId).style.display = 'block';
-  document.getElementById(tabId + 'Button').classList.add('active');
+  const activeTab = document.getElementById(tabId + 'Button');
+  activeTab.classList.add('active');
+  activeTab.setAttribute('aria-current', 'page');
   localStorage.setItem('lastOpenedTab', tabId);
 }
   
@@ -253,14 +258,17 @@ document.getElementById('add').addEventListener('click', function() {
 
 document.getElementById('remove').addEventListener('click', function() {
     let website = document.getElementById('website').value.trim();
-    let websites = website.split(',').map(site => normalizeWebsite(site.trim()));
+    let websites = website.split(',')
+      .map(site => normalizeWebsite(site.trim()).toLowerCase())
+      .filter(Boolean);
+    const websitesToRemove = new Set(websites);
     
     storage.get(['blacklistedWebsites'], function(data) {
       let blacklistedWebsites = data.blacklistedWebsites || [];   
       
-      websites.forEach(website => {
-          blacklistedWebsites = blacklistedWebsites.filter(site => normalizeWebsite(site).split('.')[0] !== website.split('.')[0]);
-      });
+      blacklistedWebsites = blacklistedWebsites.filter(
+        site => !websitesToRemove.has(normalizeWebsite(site).toLowerCase())
+      );
       updateBlacklistedWebsites(blacklistedWebsites);
       saveBlacklistedWebsites(blacklistedWebsites);
       updateEditButtonState();
