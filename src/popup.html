@@ -44,7 +44,8 @@
 body {
       min-width: 300px;
       max-width: 600px;
-      background-color: #D3D3D3;
+      color: var(--body-text);
+      background-color: var(--panel-gray);
       padding: 0;
       margin: 0;
       font-size: 1rem;
@@ -57,19 +58,13 @@ body {
   font-size: 15px; /* Slightly smaller base for all popup content */
 }
 
-#options-link {
-  position: fixed;
-  bottom: 10px;
-  right: 10px;
-  z-index: 10;
-}
-
 #popup {
       min-width: 300px;
       max-width: 600px;
-      padding: 40px 15px 50px; /* Increased top/bottom padding */
+      padding: 40px 15px 15px;
       box-sizing: border-box;
       position: relative;
+      background-color: var(--panel-gray);
     }
 
 #logger.visible {
@@ -83,12 +78,12 @@ body {
 #toggle-logger {
     background: transparent;
     border: none;
-    color: #333;
+    color: var(--heading-blue);
     top: 5px;
 }
 
 button:active {
-      transform: translateY(2px);
+      transform: translateY(1px);
     }
 
 button#toggle-logger, 
@@ -97,11 +92,11 @@ button#toggle-logger,
       height: 32px;
       margin: 0;
       padding: 5px;
-      background: rgba(255,255,255,0.7);
-      border: 1px solid #7f9db9;
-      border-radius: 3px;
+      background: var(--panel-surface);
+      border: 2px outset #fff;
+      border-radius: 2px;
       cursor: pointer;
-      transition: transform 0.1s ease;
+      transition: background-color 120ms ease, transform 80ms ease;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -131,16 +126,16 @@ button#toggle-logger,
   font-weight: lighter;
   font-family: 'Consolas', 'Inconsolata', sans-serif;
   font-size: 13px; /* Fixed, compact font size for logger */
-  background-color: rgba(0, 0, 0, 0.952);
-  color: beige;
+  background-color: var(--terminal-bg);
+  color: var(--terminal-text);
   overflow-y: auto;
   white-space: pre-wrap;
-  text-shadow: 0 0 5px rgba(227, 255, 239, 0.615);
+  text-shadow: none;
   box-sizing: border-box;
   padding: 5px;
-  border: 3px solid #333;
-  border-radius: 10px;
-  box-shadow: inset 5px 5px 10px #000000;
+  border: 2px solid var(--frame-blue);
+  border-radius: 2px;
+  box-shadow: inset 3px 3px 6px #0a1a2a;
   opacity: 0;
   overflow: hidden;
   transition: opacity 0.4s ease;
@@ -152,7 +147,7 @@ button#toggle-logger,
 }
 #logger {
   scrollbar-width: thin;
-  scrollbar-color: beige #333;
+  scrollbar-color: var(--terminal-text) var(--terminal-bg);
 }
 #yesBtn, #noBtn {
   display: none;
@@ -162,17 +157,16 @@ button#toggle-logger,
   height: 2em;
   margin-top: 5px;
   line-height: 1.5;
-  background-color: #FFFFFF;
+  background-color: #fff;
   
-  border: 1px solid #D4D0C8;
-  box-shadow: 1px 1px 0px #FFFFFF, 2px 2px 0px #D4D0C8, -1px -1px 0px #808080;
+  border: 2px inset #fff;
   
-  color: #000000;  
+  color: #171717;
 }
 
   input[id="website"]:focus {
-  outline: none;
-  box-shadow: 0 0 5px #808080;
+  outline: 3px solid #075bb5;
+  outline-offset: 1px;
 }
 
   textarea {
@@ -183,8 +177,8 @@ button#toggle-logger,
       min-height: 150px;
       max-height: 50vh;
     font-family: 'Consolas', 'Inconsolata', 'Courier New', Courier, monospace;
-    background-color: #222;
-      color: #e0e0e0;
+    background-color: #fff;
+      color: #171717;
       resize: none; /* Remove resize for stability */
     }
 
@@ -242,6 +236,12 @@ h1 + div {
     <h1>Blacklisted Websites</h1>
     <textarea id="blacklistedWebsites" readonly></textarea>
   </div>
+
+  <div id="popup-footer">
+    <a href="options.html" target="_blank" id="options-link">
+      <img src="icons/setting.svg" alt="Settings">
+    </a>
+  </div>
 </div>
 
   <div id="modal" class="modal">
@@ -252,13 +252,6 @@ h1 + div {
       <button id="noBtn">No</button>
     </div>
   </div>  
-  
-    <div>
-      <a href="options.html" target="_blank" id="options-link"> 
-       <img src="icons/setting.svg" alt="Settings">
-      </a>
-    </div>
-</div>
 <script src="popup.js" defer></script>
 </body>
 </html>
